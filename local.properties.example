@@ -1,0 +1,4 @@
+# Copy to local.properties (never commit real secrets)
+# Obtain from https://my.telegram.org
+TELEGRAM_API_ID=0
+TELEGRAM_API_HASH=

@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">Televoi</string>
+    <string name="notification_listener_label">Televoi Telegram Voice Listener</string>
+    <string name="playback_channel_name">Voice Message Playback</string>
+    <string name="playback_channel_description">Silent status notification shown while playing Telegram voice messages</string>
+    <string name="playback_notification_title">Playing Telegram voice message</string>
+    <string name="action_skip">Skip</string>
+    <string name="action_stop">Stop</string>
+</resources>
