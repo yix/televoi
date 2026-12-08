@@ -1,12 +1,12 @@
 package com.televoi.app.data
 
 import com.televoi.app.BuildConfig
+import com.televoi.app.bluetooth.TargetBluetoothDevice
 
 data class AppSettings(
     val apiIdOverride: Int = 0,
     val apiHashOverride: String = "",
-    val targetBluetoothAddress: String? = null,
-    val targetBluetoothName: String? = null,
+    val targetBluetoothDevices: Set<TargetBluetoothDevice> = emptySet(),
     val voiceKeywords: Set<String> = DEFAULT_VOICE_KEYWORDS,
     val idleTimeoutSeconds: Int = DEFAULT_IDLE_TIMEOUT_SECONDS,
     val serviceEnabled: Boolean = false,

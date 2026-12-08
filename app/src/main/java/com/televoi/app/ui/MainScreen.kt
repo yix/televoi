@@ -1,5 +1,6 @@
 package com.televoi.app.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -25,6 +26,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -35,7 +37,6 @@ import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
@@ -55,6 +56,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.televoi.app.bluetooth.BluetoothDeviceItem
+import com.televoi.app.bluetooth.TargetBluetoothDevice
 import com.televoi.app.data.AppSettings
 import com.televoi.app.tdlib.TdAuthState
 import kotlin.math.roundToInt
@@ -79,7 +81,9 @@ fun MainScreen(
     onSubmitPassword: (String) -> Unit,
     onLogOut: () -> Unit,
     onRefreshBluetoothDevices: () -> Unit,
-    onSelectBluetoothDevice: (BluetoothDeviceItem?) -> Unit,
+    onToggleBluetoothDevice: (BluetoothDeviceItem) -> Unit,
+    onRemoveTargetBluetoothDevice: (TargetBluetoothDevice) -> Unit,
+    onClearBluetoothDevices: () -> Unit,
     onToggleServiceEnabled: (Boolean) -> Unit,
     onToggleMarkAsRead: (Boolean) -> Unit,
     onIdleTimeoutChanged: (Int) -> Unit,
@@ -137,7 +141,9 @@ fun MainScreen(
                 devices = bluetoothDevices,
                 btPermissionGranted = permissions.bluetoothConnectGranted,
                 onRefresh = onRefreshBluetoothDevices,
-                onSelect = onSelectBluetoothDevice
+                onToggle = onToggleBluetoothDevice,
+                onRemoveTarget = onRemoveTargetBluetoothDevice,
+                onClearAll = onClearBluetoothDevices
             )
 
             TriggerSettingsCard(
@@ -489,14 +495,29 @@ private fun TelegramAuthCard(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun BluetoothTargetCard(
     settings: AppSettings,
     devices: List<BluetoothDeviceItem>,
     btPermissionGranted: Boolean,
     onRefresh: () -> Unit,
-    onSelect: (BluetoothDeviceItem?) -> Unit
+    onToggle: (BluetoothDeviceItem) -> Unit,
+    onRemoveTarget: (TargetBluetoothDevice) -> Unit,
+    onClearAll: () -> Unit
 ) {
+    val selectedKeys = remember(settings.targetBluetoothDevices) {
+        settings.targetBluetoothDevices.map { it.storageKey }.toSet()
+    }
+    val availableKeys = remember(devices) {
+        devices.map { it.toTarget().storageKey }.toSet()
+    }
+    val missingSelected = remember(settings.targetBluetoothDevices, availableKeys) {
+        settings.targetBluetoothDevices
+            .filter { it.storageKey !in availableKeys }
+            .sortedBy { it.displayName().lowercase() }
+    }
+
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
@@ -514,27 +535,55 @@ private fun BluetoothTargetCard(
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Bluetooth Trigger Device",
+                        text = "Bluetooth Trigger Devices",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold
                     )
-                    val selectedSummary = settings.targetBluetoothName
-                        ?: settings.targetBluetoothAddress
-                        ?: "None selected"
+                    val selectedSummary = if (settings.targetBluetoothDevices.isEmpty()) {
+                        "None selected"
+                    } else {
+                        val names = settings.targetBluetoothDevices
+                            .map { it.displayName() }
+                            .sortedBy { it.lowercase() }
+                            .joinToString(", ")
+                        "Selected (${settings.targetBluetoothDevices.size}): $names"
+                    }
                     Text(
-                        text = "Selected: $selectedSummary",
+                        text = selectedSummary,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
                 Row {
-                    if (settings.targetBluetoothAddress != null || settings.targetBluetoothName != null) {
-                        TextButton(onClick = { onSelect(null) }) {
+                    if (settings.targetBluetoothDevices.isNotEmpty()) {
+                        TextButton(onClick = onClearAll) {
                             Text("Clear")
                         }
                     }
                     IconButton(onClick = onRefresh) {
                         Icon(Icons.Default.Refresh, contentDescription = "Refresh Bluetooth devices")
+                    }
+                }
+            }
+
+            if (missingSelected.isNotEmpty()) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    missingSelected.forEach { saved ->
+                        InputChip(
+                            selected = true,
+                            onClick = { onRemoveTarget(saved) },
+                            label = { Text(saved.displayName()) },
+                            trailingIcon = {
+                                Icon(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = "Remove ${saved.displayName()}",
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        )
                     }
                 }
             }
@@ -553,19 +602,18 @@ private fun BluetoothTargetCard(
                 )
             } else {
                 devices.forEach { device ->
-                    val isSelected =
-                        (!device.address.isBlank() &&
-                            device.address.equals(settings.targetBluetoothAddress, ignoreCase = true)) ||
-                            (device.address.isBlank() &&
-                                device.name.equals(settings.targetBluetoothName, ignoreCase = true))
+                    val isSelected = device.toTarget().storageKey in selectedKeys
 
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onToggle(device) }
+                            .padding(vertical = 2.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        RadioButton(
-                            selected = isSelected,
-                            onClick = { onSelect(device) }
+                        Checkbox(
+                            checked = isSelected,
+                            onCheckedChange = { onToggle(device) }
                         )
                         Icon(
                             imageVector = if (device.isConnectedAudioOutput) {

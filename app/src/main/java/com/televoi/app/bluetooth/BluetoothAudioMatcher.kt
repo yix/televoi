@@ -20,41 +20,28 @@ object BluetoothAudioMatcher {
 
     fun isTargetConnected(
         outputs: List<AudioOutputSnapshot>,
-        targetAddress: String?,
-        targetName: String?
+        targets: Collection<TargetBluetoothDevice>
     ): Boolean {
-        val normalizedTargetAddress = targetAddress?.trim()?.takeIf { it.isNotEmpty() }
-        val normalizedTargetName = targetName?.trim()?.takeIf { it.isNotEmpty() }
-        if (normalizedTargetAddress == null && normalizedTargetName == null) {
-            return false
-        }
+        if (targets.isEmpty()) return false
 
         return outputs.any { device ->
             if (device.type !in SUPPORTED_BT_AUDIO_TYPES) {
                 return@any false
             }
-            val deviceAddress = device.address?.trim()?.takeIf { it.isNotEmpty() }
-            val deviceName = device.productName?.trim()?.takeIf { it.isNotEmpty() }
-
-            val addressMatch = normalizedTargetAddress != null &&
-                deviceAddress != null &&
-                deviceAddress.equals(normalizedTargetAddress, ignoreCase = true)
-
-            val nameMatch = normalizedTargetName != null &&
-                deviceName != null &&
-                deviceName.equals(normalizedTargetName, ignoreCase = true)
-
-            // Match by hardware address first; if address is unavailable or randomized (e.g. BLE),
-            // allow exact case-insensitive productName fallback.
-            addressMatch || nameMatch
+            targets.any { target ->
+                target.matches(
+                    otherAddress = device.address,
+                    otherName = device.productName
+                )
+            }
         }
     }
 
     fun isTargetBluetoothAudioActive(
         audioManager: AudioManager,
-        targetAddress: String?,
-        targetName: String?
+        targets: Collection<TargetBluetoothDevice>
     ): Boolean {
+        if (targets.isEmpty()) return false
         val snapshots = audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS).map { info ->
             AudioOutputSnapshot(
                 type = info.type,
@@ -62,7 +49,7 @@ object BluetoothAudioMatcher {
                 productName = info.productName?.toString()
             )
         }
-        return isTargetConnected(snapshots, targetAddress, targetName)
+        return isTargetConnected(snapshots, targets)
     }
 
     @SuppressLint("MissingPermission")
@@ -78,7 +65,7 @@ object BluetoothAudioMatcher {
         val resultByKey = LinkedHashMap<String, BluetoothDeviceItem>()
 
         for (output in connectedOutputs) {
-            val address = output.address?.trim().orEmpty()
+            val address = output.address.trim()
             val name = output.productName?.toString()?.trim().orEmpty()
                 .ifEmpty { address.ifEmpty { "Bluetooth Audio" } }
             val key = address.ifEmpty { "name:${name.lowercase()}" }.uppercase()

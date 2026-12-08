@@ -30,8 +30,7 @@ class TelegramNotificationListener : NotificationListenerService() {
         // 3. Bluetooth audio output route check
         if (!BluetoothAudioMatcher.isTargetBluetoothAudioActive(
                 audioManager = audioManager,
-                targetAddress = settings.targetBluetoothAddress,
-                targetName = settings.targetBluetoothName
+                targets = settings.targetBluetoothDevices
             )
         ) {
             return

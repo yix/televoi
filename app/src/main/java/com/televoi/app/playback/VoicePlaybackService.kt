@@ -59,13 +59,12 @@ class VoicePlaybackService : Service() {
             val settings = app.settingsRepository.currentSettings
             val stillConnected = BluetoothAudioMatcher.isTargetBluetoothAudioActive(
                 audioManager = audioManager,
-                targetAddress = settings.targetBluetoothAddress,
-                targetName = settings.targetBluetoothName
+                targets = settings.targetBluetoothDevices
             )
             if (!stillConnected) {
-                Log.i(TAG, "Target Bluetooth device disconnected; stopping playback immediately")
+                Log.i(TAG, "No selected Bluetooth device remains connected; stopping playback immediately")
                 serviceScope.launch {
-                    stopAndShutdown("target Bluetooth disconnected")
+                    stopAndShutdown("selected Bluetooth devices disconnected")
                 }
             }
         }
@@ -265,12 +264,11 @@ class VoicePlaybackService : Service() {
         val settings = app.settingsRepository.currentSettings
         val btStillConnected = BluetoothAudioMatcher.isTargetBluetoothAudioActive(
             audioManager = audioManager,
-            targetAddress = settings.targetBluetoothAddress,
-            targetName = settings.targetBluetoothName
+            targets = settings.targetBluetoothDevices
         )
         if (!btStillConnected) {
-            Log.i(TAG, "Aborting playback: target Bluetooth device is not connected")
-            stopAndShutdown("Bluetooth disconnected before playback")
+            Log.i(TAG, "Aborting playback: no selected Bluetooth device is connected")
+            stopAndShutdown("selected Bluetooth devices disconnected before playback")
             return
         }
 

@@ -197,12 +197,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun selectBluetoothDevice(device: BluetoothDeviceItem?) {
+    fun toggleBluetoothDevice(device: BluetoothDeviceItem) {
         viewModelScope.launch {
-            settingsRepository.setTargetBluetoothDevice(
-                address = device?.address,
-                name = device?.name
-            )
+            settingsRepository.toggleTargetBluetoothDevice(device.toTarget())
+        }
+    }
+
+    fun removeTargetBluetoothDevice(device: com.televoi.app.bluetooth.TargetBluetoothDevice) {
+        viewModelScope.launch {
+            settingsRepository.removeTargetBluetoothDevice(device)
+        }
+    }
+
+    fun clearBluetoothDevices() {
+        viewModelScope.launch {
+            settingsRepository.clearTargetBluetoothDevices()
         }
     }
 

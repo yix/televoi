@@ -1,6 +1,7 @@
 package com.televoi.app.bluetooth
 
 import android.media.AudioDeviceInfo
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -25,10 +26,29 @@ class BluetoothAudioMatcherTest {
         assertTrue(
             BluetoothAudioMatcher.isTargetConnected(
                 outputs = outputs,
-                targetAddress = "AA:BB:CC:DD:EE:FF",
-                targetName = "Other Name"
+                targets = listOf(
+                    TargetBluetoothDevice(address = "AA:BB:CC:DD:EE:FF", name = "Other Name")
+                )
             )
         )
+    }
+
+    @Test
+    fun `matches when any of multiple selected target devices is connected`() {
+        val outputs = listOf(
+            AudioOutputSnapshot(
+                type = AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+                address = "DE:AD:BE:EF:00:02",
+                productName = "Car Audio"
+            )
+        )
+        val targets = setOf(
+            TargetBluetoothDevice(address = "AA:BB:CC:DD:EE:FF", name = "WH-1000XM5"),
+            TargetBluetoothDevice(address = "DE:AD:BE:EF:00:02", name = "Car Audio"),
+            TargetBluetoothDevice(address = "", name = "Pixel Buds Pro")
+        )
+
+        assertTrue(BluetoothAudioMatcher.isTargetConnected(outputs, targets))
     }
 
     @Test
@@ -44,8 +64,9 @@ class BluetoothAudioMatcherTest {
         assertTrue(
             BluetoothAudioMatcher.isTargetConnected(
                 outputs = outputs,
-                targetAddress = "11:22:33:44:55:66",
-                targetName = "pixel buds pro"
+                targets = listOf(
+                    TargetBluetoothDevice(address = "11:22:33:44:55:66", name = "pixel buds pro")
+                )
             )
         )
     }
@@ -63,8 +84,9 @@ class BluetoothAudioMatcherTest {
         assertTrue(
             BluetoothAudioMatcher.isTargetConnected(
                 outputs = outputs,
-                targetAddress = "DE:AD:BE:EF:00:01",
-                targetName = "Car Handsfree"
+                targets = listOf(
+                    TargetBluetoothDevice(address = "DE:AD:BE:EF:00:01", name = "Car Handsfree")
+                )
             )
         )
     }
@@ -82,14 +104,15 @@ class BluetoothAudioMatcherTest {
         assertFalse(
             BluetoothAudioMatcher.isTargetConnected(
                 outputs = outputs,
-                targetAddress = "AA:BB:CC:DD:EE:FF",
-                targetName = "WH-1000XM5"
+                targets = listOf(
+                    TargetBluetoothDevice(address = "AA:BB:CC:DD:EE:FF", name = "WH-1000XM5")
+                )
             )
         )
     }
 
     @Test
-    fun `returns false when no target device is configured`() {
+    fun `returns false when no target devices are configured`() {
         val outputs = listOf(
             AudioOutputSnapshot(
                 type = AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
@@ -101,14 +124,13 @@ class BluetoothAudioMatcherTest {
         assertFalse(
             BluetoothAudioMatcher.isTargetConnected(
                 outputs = outputs,
-                targetAddress = null,
-                targetName = null
+                targets = emptySet()
             )
         )
     }
 
     @Test
-    fun `returns false when a different Bluetooth device is connected`() {
+    fun `returns false when multiple targets are configured but a different Bluetooth device is connected`() {
         val outputs = listOf(
             AudioOutputSnapshot(
                 type = AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
@@ -116,13 +138,24 @@ class BluetoothAudioMatcherTest {
                 productName = "Kitchen Speaker"
             )
         )
-
-        assertFalse(
-            BluetoothAudioMatcher.isTargetConnected(
-                outputs = outputs,
-                targetAddress = "AA:BB:CC:DD:EE:FF",
-                targetName = "WH-1000XM5"
-            )
+        val targets = setOf(
+            TargetBluetoothDevice(address = "AA:BB:CC:DD:EE:FF", name = "WH-1000XM5"),
+            TargetBluetoothDevice(address = "DE:AD:BE:EF:00:02", name = "Car Audio")
         )
+
+        assertFalse(BluetoothAudioMatcher.isTargetConnected(outputs, targets))
+    }
+
+    @Test
+    fun `encodes and decodes TargetBluetoothDevice losslessly including pipes in name`() {
+        val original = TargetBluetoothDevice(
+            address = "AA:BB:CC:DD:EE:FF",
+            name = "Sony | WH-1000XM5"
+        )
+        val decoded = TargetBluetoothDevice.decode(original.encode())
+        assertEquals(original, decoded)
+
+        val nameOnly = TargetBluetoothDevice(address = "", name = "Pixel Buds Pro")
+        assertEquals(nameOnly, TargetBluetoothDevice.decode(nameOnly.encode()))
     }
 }
